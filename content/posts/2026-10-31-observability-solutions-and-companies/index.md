@@ -319,6 +319,66 @@ The newest category. Applications built on language models fail in new ways: a c
 - Datadog, Dynatrace, New Relic, Elastic and Grafana all added LLM monitoring to their platforms.
 - OpenTelemetry has **GenAI semantic conventions**, so LLM calls can be traced like any other span, which should keep this category from becoming another lock-in island.
 
+## What it looks like
+
+Most comparisons stop at ingestion, storage and price, but the UI is where an engineer spends the incident. The same OTLP data looks very different depending on the screen it lands on, and each product's interface tells you what its makers think debugging is. Roughly, there are three schools:
+
+- **Dashboard-first**: you build panels from queries, and the dashboard is the product. Grafana and Perses.
+- **Search-first**: you start from a search bar over raw events and drill down. HyperDX/ClickStack and, partly, SigNoz.
+- **Entity-first**: the platform discovers hosts, services and dependencies on its own, and you navigate a model of your system rather than a list of queries. Datadog, Dynatrace and New Relic.
+
+### Grafana
+
+<!-- TODO screenshot: ui-grafana-oss.jpg (Grafana OSS dashboard) -->
+
+Grafana's unit is the panel: one query against one data source, rendered as a time series, a stat, a table, a heatmap or one of dozens of plugin visualizations. A dashboard is a grid of panels with variables on top (environment, cluster, service), and the same dashboard can mix Prometheus, Loki, Tempo, PostgreSQL and CloudWatch side by side. Beyond dashboards there is **Explore**, a scratchpad for ad-hoc queries with logs, metrics and traces split side by side, and the newer **Drilldown** apps, which let you browse metrics, logs and traces without writing PromQL or LogQL at all. The strength is flexibility; the cost is that someone has to design the dashboards, and a Grafana instance left alone for two years tends to collect hundreds of them that nobody trusts.
+
+### Grafana Cloud
+
+{{< figure src="ui-grafana.jpg" alt="Grafana dashboard on play.grafana.org showing a knowledge graph of banking products, services and databases, with stat panels for transaction success rate, latency, accounts opened and loans disbursed" caption="Grafana Play (play.grafana.org), Grafana Labs' public demo running on Grafana Cloud. Captured in November 2026." >}}
+
+Grafana Cloud is the same Grafana on top, but the sidebar grows a set of opinionated apps that move it toward the entity-first school: Application Observability (RED metrics per service, built from OTel traces), Kubernetes Monitoring, Frontend Observability, Synthetic Monitoring, k6, incident response and on-call. The screenshot above shows one of them, the **knowledge graph**: services, products and databases drawn as entities with their health, instead of panels you had to assemble yourself. In practice it is the answer to the main criticism of Grafana OSS, that it gives you a blank canvas when what you wanted at 3 a.m. was a map.
+
+### Perses
+
+<!-- TODO screenshot: ui-perses.jpg (Perses dashboard; demo.perses.dev requires sign-in) -->
+
+Perses looks like a lean Grafana, and that is on purpose: it is a CNCF project built around an **open dashboard specification**, with dashboards defined as code (CUE or Go SDK), validated in CI with `percli` and applied like any other manifest. Its panels are React components that other tools can embed, which is why it shows up inside other products rather than only as a standalone UI. It is smaller in scope than Grafana (Prometheus, Tempo and Loki are the main data sources), and the appeal is less the screen itself than the promise that a dashboard is a portable, reviewable file and not a blob inside one vendor's database.
+
+### HyperDX / ClickStack
+
+{{< figure src="ui-hyperdx.jpg" alt="ClickStack (HyperDX) search view with a SQL SELECT bar, a Lucene search box, a histogram of event counts over time and a table of OpenTelemetry demo logs, with service name filters on the left" caption="ClickStack playground (play-clickstack.clickhouse.com) connected to its public demo server with the OpenTelemetry demo. Captured in November 2026." >}}
+
+HyperDX is the clearest example of the search-first school. The landing page is a search bar, with a Lucene box for quick filters and, above it, the actual `SELECT` that runs against ClickHouse, which you can edit. Below come a histogram of matching events and the raw rows, with facets on the left built from OTel attributes. From any row you jump to the full trace, the surrounding logs or the session replay of the user who triggered it. Event Patterns clusters similar log lines, which is how you find the one message that suddenly appeared ten thousand times. Since ClickHouse bought it, it ships as part of ClickStack, and the UI is the reason to pick it: it assumes you will ask the data a question nobody anticipated, rather than look at a dashboard someone built last year.
+
+### SigNoz
+
+<!-- TODO screenshot: ui-signoz.jpg (SigNoz services or trace view) -->
+
+SigNoz sits between the schools. The first screen is a list of services with their RED metrics (p99 latency, error rate, operations per second), generated from traces without any dashboard work. From there you go into a trace view with a flame graph and a Gantt-style timeline, a logs explorer and a metrics explorer that share the same query builder, which can also drop down to raw ClickHouse SQL or PromQL. Dashboards exist, but they are not the starting point. It feels like a self-hostable Datadog APM more than a Grafana, which is exactly how it markets itself.
+
+### Datadog
+
+<!-- TODO screenshot: ui-datadog.jpg (Datadog service page or dashboard) -->
+
+Datadog's UI is the reference for polish, and its real feature is linking. A service page shows its latency, errors and throughput, its dependencies, its recent deploys, its logs and its monitors, and every chart is a pivot point: click a spike and you land in the traces from that minute, click a trace and you see the host, the container and the log lines it emitted. Dashboards are drag-and-drop with a large widget catalog, the Log Explorer is facet-driven, and Notebooks mix live graphs with text for investigations and post-mortems. The UI does so much that the main complaint is the opposite of Grafana's: it is easy to click your way into an expensive product you did not know you had turned on.
+
+### Dynatrace
+
+<!-- TODO screenshot: ui-dynatrace.jpg (Smartscape or Problems view) -->
+
+Dynatrace is the purest entity-first UI. OneAgent discovers processes, services and their calls, and **Smartscape** draws that topology across layers: data center, host, process, service, application. The other signature screen is **Problems**: instead of dozens of alerts, Davis AI groups related anomalies into one problem with a probable root cause and the entities it touched. The newer platform added Notebooks and Dashboards on top of Grail, queried with DQL, which brought it closer to the query-driven tools. It is the UI where you build the least and are told the most, which some teams love and others distrust.
+
+### New Relic
+
+<!-- TODO screenshot: ui-newrelic.jpg (Entity explorer or a NRQL dashboard) -->
+
+New Relic's UI rests on two ideas. The first is the **entity**: every service, host, browser app and Kubernetes cluster is an entity with a health status, and the Navigator shows all of them as a hexagon grid colored by health, a fast way to spot what is red. The second is **NRQL**: every chart in the product is a NRQL query you can open, edit and reuse, so curated views and custom dashboards share one language. APM pages are classic and dense, with transactions, external calls, database time and errors, plus distributed tracing and logs in context. It feels less flashy than Datadog and more consistent, because everything ends in the same query language.
+
+### What the screens tell you
+
+The UI is stickier than the data. OpenTelemetry made switching backends a change of exporter, but nobody migrates three hundred dashboards, the saved searches and the muscle memory of the on-call team over a weekend. Two habits reduce that lock-in: keep dashboards as code (Grafana's JSON with provisioning or its Foundation SDK, Perses' specification), and favor UIs whose queries you can read and export (PromQL, SQL, NRQL, DQL) over ones where the view only exists inside the product.
+
 ## A market built on acquisitions
 
 A short and incomplete timeline helps explain why so many products today are bundles of formerly independent companies.
