@@ -61,7 +61,7 @@ Meu objetivo é usar o Apache Flink conectado ao Kafka para processar dados OTLP
 
 Durante muito tempo o mundo de dados foi organizado em torno do lote(*batch*). Você acumula dados durante o dia, roda um job à meia-noite, e de manhã o relatório está pronto. Isso funciona, e continua funcionando para muita coisa. O problema é quando a resposta precisa vir antes. Detectar uma fraude de cartão dez horas depois da compra é o mesmo que não detectar. Um alerta de infraestrutura que chega no dia seguinte é um post-mortem, não um alerta. Nesses casos, você não quer perguntar aos dados de tempos em tempos, você quer que os dados respondam continuamente. Essa é a inversão que o processamento de streams propõe:
 
-- **Batch**: a consulta é permanente, os dados são finitos. Você roda a query contra um conjunto parado.
+- **Batch**: os dados ficam parados e são finitos, e a consulta é pontual. Você roda a query uma vez contra esse conjunto e recebe uma resposta.
 - **Streaming**: os dados são infinitos, a consulta é que fica parada. Ela é registrada uma vez e reage a cada evento que passa.
 
 O Apache Flink é um motor de processamento distribuído voltado para a construção desse segundo tipo de aplicação. Sua premissa fundadora: tudo é um stream. Um arquivo CSV de ontem é um stream que tem começo e fim (*bounded*). O tópico Kafka com cliques do seu site é um stream que nunca acaba (*unbounded*). Um dos pontos que mais me chamou atenção durante o estudo foi o modelo unificado de processamento: no Flink, batch pode ser entendido como um caso particular de streaming, em que o fluxo de dados possui um início e um fim definidos. Isso significa que o modelo de execução não depende de dois motores completamente distintos, mas de uma mesma arquitetura capaz de processar tanto fluxos contínuos quanto conjuntos de dados finitos.
@@ -106,7 +106,7 @@ E os três destinos:
 | Destino | Para que serve | Garantia que oferece |
 |:--|:--|:--|
 | **KafkaSink** | Publica o resultado em outro tópico, para o próximo job ou para quem consome. | Exactly-once, via transações do Kafka |
-| **JdbcSink** | Grava em Postgres, MySQL e afins, tipicamente o resultado agregado. | Idempotência, quando existe chave primária |
+| **JdbcSink** | Grava em Postgres, MySQL e afins, tipicamente o resultado agregado. | At-least-once por padrão (idempotente com chave primária); exactly-once via XA em bancos que suportam |
 | **FileSink** | Escreve Parquet ou JSON particionado em armazenamento de objetos. | Exactly-once, confirmando os arquivos no checkpoint |
 
 O formato do código é sempre o mesmo, um builder de um lado e outro do outro:
@@ -131,13 +131,16 @@ KafkaSink<String> sink = KafkaSink.<String>builder()
     .build();
 
 env.fromSource(source, watermarkStrategy, "otlp-spans")
-   .process(new AnomalyDetector())
+   .map(Event::fromJson)            // String -> Event
+   .keyBy(Event::getServiceName)    // KeyedProcessFunction exige keyBy antes
+   .process(new AnomalyDetector())  // Event -> Alert
+   .map(Alert::toJson)              // Alert -> String, que é o que o sink espera
    .sinkTo(sink);
 ```
 
-Duas coisas nesse código não são detalhe de sintaxe. A primeira é que a fonte não faz commit de offset por conta própria: o **offset é estado do Flink**, entra no checkpoint junto com o resto e volta com ele numa recuperação. É por isso que não se gerencia offset na mão aqui, e é por isso também que o painel de consumer lag do Kafka pode discordar da realidade do job, já que o commit para o Kafka é só informativo.
+Duas coisas nesse código não são detalhe de sintaxe. A primeira é que a posição de leitura que vale não é a que está no Kafka: o **offset é estado do Flink**, entra no checkpoint junto com o resto e volta com ele numa recuperação. A fonte até faz commit do offset no Kafka quando cada checkpoint completa, mas esse commit é só para monitoramento, e o Flink nunca lê de volta dele para retomar. É por isso que não se gerencia offset na mão aqui, e é por isso também que o painel de consumer lag do Kafka pode ficar atrás da realidade do job, já que ele só se atualiza a cada checkpoint.
 
-A segunda é que o exactly-once no destino é uma propriedade do destino, não do Flink. O `KafkaSink` só alcança isso porque escreve dentro de uma transação que é confirmada quando o checkpoint fecha, e por isso ele exige um `transactionalIdPrefix` estável entre reinícios. O `FileSink` funciona pela mesma lógica: os arquivos ficam com sufixo de "em progresso" até o checkpoint confirmar, o que costuma assustar quem olha o bucket no meio do caminho e acha que nada está sendo escrito. Já o `JdbcSink` não tem transação distribuída, então a garantia que ele oferece depende de você escrever com chave primária e deixar a repetição ser inofensiva.
+A segunda é que o exactly-once no destino é uma propriedade do destino, não do Flink. O `KafkaSink` só alcança isso porque escreve dentro de uma transação que é confirmada quando o checkpoint fecha, e por isso ele exige um `transactionalIdPrefix` estável entre reinícios. O `FileSink` funciona pela mesma lógica: os arquivos ficam com sufixo de "em progresso" até o checkpoint confirmar, o que costuma assustar quem olha o bucket no meio do caminho e acha que nada está sendo escrito. Já o `JdbcSink` comum é at-least-once, então a garantia que ele oferece depende de você escrever com chave primária e deixar a repetição ser inofensiva. Existe uma variante exactly-once, baseada em transações XA, mas ela só funciona em bancos que suportam XA e cobra em complexidade operacional, então o caminho idempotente continua sendo o mais comum.
 
 Vale insistir na parte do versionamento, porque ela morde. Com exceção dos conectores de sistema de arquivos e do `datagen`, que vêm dentro da distribuição, cada conector é um projeto separado, com repositório próprio, release próprio e numeração que não tem relação nenhuma com a do Flink. O `flink-connector-kafka` está na 5.1.0 enquanto o Flink está na 2.3. Os dois números não conversam, e não existe "a versão do conector que combina com a minha" por dedução.
 
@@ -156,9 +159,9 @@ E repare que, dos quatro, só o Kafka já lista a 2.3, e mesmo ele chegou lá me
 
 ## Paralelismo
 
-Paralelismo é o número de instâncias de cada operador rodando ao mesmo tempo. Um job com paralelismo 8 tem oito cópias do source, oito do map e oito do sink, cada uma processando uma fatia dos dados e ocupando um slot. Cada uma dessas cópias é uma subtask, e é por isso que a interface web mostra métricas repetidas com índices de 0 a 7.
+Paralelismo é o número de instâncias de cada operador rodando ao mesmo tempo. Um job com paralelismo 8 tem oito cópias do source, oito do map e oito do sink, cada uma processando uma fatia dos dados. Isso não significa 24 slots: com o compartilhamento de slots, que é o padrão, uma cópia de cada operador divide o mesmo slot, e o job ocupa oito. Cada uma dessas cópias é uma subtask, e é por isso que a interface web mostra métricas repetidas com índices de 0 a 7.
 
-Ele pode ser definido em três alturas, da mais ampla para a mais específica. No job inteiro, com `env.setParallelism(8)` no código ou `parallelism.default` no `config.yaml`. No deploy, pelo campo `parallelism` do `FlinkDeployment`, que é o que aparece no manifesto mais adiante. E operador a operador, encadeando `.setParallelism(2)` na chamada, o que sobrescreve os anteriores. O caso típico do override é um sink que conversa com um banco que não aguenta oitenta conexões simultâneas: o resto do job continua largo e só a escrita é estrangulada de propósito.
+Ele pode ser definido em quatro alturas, e a mais específica vence. No cluster, com `parallelism.default` no `config.yaml`. No deploy, pelo `-p` do `flink run` ou pelo campo `parallelism` do `FlinkDeployment`, que é o que aparece no manifesto mais adiante. No código, com `env.setParallelism(8)`, que vale para o job inteiro e passa por cima dos dois anteriores, por isso é melhor não fixá-lo no código se a ideia é decidir no deploy. E operador a operador, encadeando `.setParallelism(2)` na chamada, o que sobrescreve tudo. O caso típico do override é um sink que conversa com um banco que não aguenta uma conexão por subtask quando o job roda largo: o resto do job continua com paralelismo alto e só a escrita é estrangulada de propósito.
 
 Para o valor inicial, um ponto de partida razoável é igualar o paralelismo ao número de partições do tópico Kafka de entrada. A razão de não passar disso é específica e vale entender, porque o sintoma é confuso: as subtasks de fonte que sobram não recebem partição nenhuma, ficam ociosas e nunca emitem watermark. Como o watermark de um operador é o menor entre todas as suas entradas, uma fonte parada segura o relógio do job inteiro, e o resultado é uma janela que nunca fecha e um job que parece travado sem nenhum erro no log. Dá para contornar declarando `withIdleness()` na estratégia de watermark, que manda o Flink ignorar as entradas silenciosas, MAS É MAIS SIMPLES NÃO CRIAR O PROBLEMA. Ficar abaixo do número de partições também tem custo, menor: você deixa vazão do tópico na mesa, porque uma subtask passa a ler mais de uma partição.
 
@@ -168,9 +171,9 @@ Falta uma peça para o rescale fazer sentido, e ela é interna: o Flink não dis
 
 O número de key groups que existem é exatamente o `maxParallelism`. Daí vêm as duas propriedades que importam. Ele é o teto absoluto do paralelismo, porque não dá para ter mais subtasks do que grupos para distribuir entre elas. E ele não pode mudar depois, porque alterar a quantidade de grupos muda a que grupo cada chave pertence, o que invalida todo o estado já salvo.
 
-A armadilha está no valor padrão. Sem configuração, o Flink calcula esse número a partir do paralelismo inicial: algo em torno de uma vez e meia ele, arredondado para cima, com piso de 128 e teto de 32768. Um job que sobe com paralelismo 8 fica com 128 e ninguém repara, porque nada quebra. O problema chega no dia em que esse job precisa de paralelismo 200, e a única saída é reconstruir o estado do zero.
+A armadilha está no valor padrão. Sem configuração, o Flink calcula esse número a partir do paralelismo inicial: algo em torno de uma vez e meia ele, arredondado para cima, com piso de 128 e teto de 32768. Um job que sobe com paralelismo 8 fica com 128 e ninguém repara, porque nada quebra. O problema chega no dia em que esse job precisa de paralelismo 200, e aí não há saída simples: ou se reconstrói o estado do zero, ou se reescreve o savepoint com outro `maxParallelism` usando a State Processor API, o que é um projeto por si só.
 
-Definir na mão desde a primeira execução resolve, e `env.setMaxParallelism(1024)` é um valor confortável. O que não vale é colocar 32768 por precaução: alguns state backends mantêm estruturas internas que crescem com o número de key groups, então exagerar cobra em desempenho. Um cuidado extra que sai de graça é escolher um valor divisível pelo paralelismo pretendido, porque assim os grupos se distribuem por igual. Com 128 grupos e paralelismo 12, algumas subtasks ficam com 11 e outras com 10, uma assimetria pequena mas evitável.
+Definir na mão desde a primeira execução resolve, e `env.setMaxParallelism(1024)` é um valor confortável. O que não vale é colocar 32768 por precaução: alguns state backends mantêm estruturas internas que crescem com o número de key groups, então exagerar cobra em desempenho. Um cuidado extra que sai de graça é escolher um valor divisível pelo paralelismo pretendido, porque assim os grupos se distribuem por igual. Com 128 grupos e paralelismo 12, algumas subtasks ficam com 11 e outras com 10, uma assimetria pequena mas evitável. O mesmo vale para os 1024 quando o paralelismo é 12, como no manifesto mais adiante: sobram subtasks com 86 grupos e outras com 85. Ali, 1440, que é divisível por 12, por 8 e por 16, distribui melhor.
 
 ## Redistribuição e data skew
 
@@ -200,7 +203,7 @@ O grafo que você escreve não é exatamente o grafo que roda. Antes de executar
 
 A fusão só acontece sob três condições: a ligação entre os operadores precisa ser `forward`, eles precisam ter o mesmo paralelismo e precisam estar no mesmo grupo de compartilhamento de slot. Um `keyBy` ou um `rebalance` quebram a corrente, porque nesses casos o registro precisa mesmo sair de uma instância e ir para outra.
 
-O ganho é maior do que parece à primeira vista. Dentro de uma corrente, passar um registro de um operador para o próximo é uma chamada de método, e o objeto continua sendo o mesmo na memória. Entre duas tasks, o registro é serializado, vai para um buffer de rede e é desserializado do outro lado, e isso acontece mesmo quando as duas estão dentro do mesmo TaskManager. O chaining elimina esse custo inteiro.
+O ganho é maior do que parece à primeira vista. Dentro de uma corrente, passar um registro de um operador para o próximo é uma chamada de método. Por padrão o Flink ainda faz uma cópia defensiva do objeto nessa passagem, e só com `enableObjectReuse()` o mesmo objeto segue adiante, mas em nenhum dos casos há serialização nem buffer de rede. Entre duas tasks, o registro é serializado, vai para um buffer de rede e é desserializado do outro lado, e isso acontece mesmo quando as duas estão dentro do mesmo TaskManager. O chaining elimina esse custo inteiro.
 
 É também a explicação para uma confusão comum na interface web: as caixas do grafo não correspondem aos seus operadores, elas correspondem às correntes. Você escreve seis operadores e vê duas caixas, cada uma listando dentro de si os nomes que absorveu.
 
@@ -299,7 +302,7 @@ Duas propriedades desse mecanismo importam. A primeira é que um timer de event 
 
 O side output é a segunda porta. Já apareceu aqui como destino de eventos atrasados, mas serve para qualquer bifurcação: registros que não passaram na validação, eventos que dispararam uma regra, amostras para auditoria. Você declara um `OutputTag`, chama `ctx.output(tag, valor)` e recupera esse fluxo depois com `getSideOutput(tag)`. A vantagem sobre um `filter` duplicado é que o evento é examinado uma vez só, e a vantagem sobre lançar uma exceção é que o job não morre por causa de um registro malformado.
 
-Existem algumas variantes, e escolher a errada é um erro comum. A `KeyedProcessFunction` é a que vem depois de um `keyBy` e a única com estado por chave e timers. A `ProcessFunction` pura funciona sobre um stream não particionado e não tem nem uma coisa nem outra. A `CoProcessFunction` recebe dois streams e é o caminho para juntar um fluxo de eventos com um fluxo de regras ou de dados de referência. E a `ProcessWindowFunction` é a que roda no fechamento de uma janela, com todos os eventos dela em mãos.
+Existem algumas variantes, e escolher a errada é um erro comum. A `KeyedProcessFunction` é a que vem depois de um `keyBy`, com estado por chave e timers, e é a que se usa no caso comum. A `ProcessFunction` pura funciona sobre um stream não particionado e não tem nem uma coisa nem outra. Para juntar dois streams existem a `CoProcessFunction` e a `KeyedCoProcessFunction`, e só a segunda, aplicada a dois streams particionados pela mesma chave, tem estado por chave e timers. Para o caso de um fluxo de eventos com um fluxo pequeno de regras, o caminho é a `KeyedBroadcastProcessFunction`, que é o padrão de broadcast descrito antes. E a `ProcessWindowFunction` é a que roda no fechamento de uma janela, com todos os eventos dela em mãos.
 
 O preço de descer para esse nível é que o Flink para de cuidar das coisas por você. Uma janela sabe quando terminar e joga fora o que acumulou; um estado que você criou dentro de uma `ProcessFunction` fica lá para sempre, para cada chave que já apareceu, até você apagá-lo explicitamente ou configurar TTL. É a mesma liberdade e o mesmo risco de qualquer abstração de baixo nível, e é o motivo de a recomendação continuar sendo usar o operador pronto sempre que ele couber.
 
@@ -311,7 +314,7 @@ A resposta apareceu rápido, e ela é uma lista. Gerenciamento de estado, parale
 
 Qualquer processamento mais interessante em streaming precisa manter algum tipo de memória, seja para contar eventos, realizar deduplicação, detectar padrões, correlacionar dados ou comparar valores anteriores. Em um consumer tradicional, essa responsabilidade acaba ficando muito mais próxima da aplicação. No Flink, **o estado é gerenciado pelo runtime e pode ser distribuído, particionado por chave, armazenado de forma persistente e recuperado após uma falha por meio dos mecanismos de checkpoint e recuperação**. Isso muda bastante a forma de construir uma aplicação de streaming, principalmente quando começamos a pensar em escala, falhas e processamento contínuo.
 
-O Flink oferece estado como uma primitiva de primeira classe, com tipos como `ValueState`, `ListState` e `MapState`, sempre associados a uma chave depois do `keyBy`.
+O Flink oferece estado como uma primitiva de primeira classe, com tipos como `ValueState`, `ListState` e `MapState`. O caso mais comum, e o que interessa aqui, é o estado por chave depois do `keyBy`. Existe também o estado de operador, sem chave, que é o que a fonte do Kafka usa para guardar offsets e o que o padrão de broadcast usa para guardar as regras.
 
 `Que caralhos é uma Primitiva de primeira classe ??`
 
@@ -391,7 +394,8 @@ SELECT
     user_id,
     window_start,
     COUNT(*) AS total
-FROM TUMBLE(TABLE orders, DESCRIPTOR(event_time), INTERVAL '5' MINUTES)
+FROM TABLE(
+    TUMBLE(TABLE orders, DESCRIPTOR(event_time), INTERVAL '5' MINUTES))
 GROUP BY
     user_id,
     window_start,
@@ -479,7 +483,7 @@ services:
 
 Um `docker compose up -d` e a Web UI responde em `localhost:8081`.
 
-Três escolhas aí não são detalhe. Duas réplicas de TaskManager com dois slots cada dão quatro slots, e é isso que faz o paralelismo deixar de ser sempre 1: sem folga de slots, todo grafo de job aparece na UI como uma fila reta. O `healthcheck` combinado com `depends_on: service_healthy` existe porque, sem ele, o TaskManager sobe antes de o JobManager estar de pé, falha ao registrar e enche o log de erro antes de funcionar na segunda tentativa. E os limites de memória estão explícitos porque o padrão do Flink é generoso: com esses valores o cluster inteiro fica em torno de 4,5 GB e cabe em qualquer máquina.
+Três escolhas aí não são detalhe. Duas réplicas de TaskManager com dois slots cada dão quatro slots. Isso não muda o paralelismo sozinho, porque o `parallelism.default` continua 1, mas é o que permite submeter um job com `-p 4` e ver o grafo se abrir em subtasks na UI. Sem folga de slots, todo job fica preso no paralelismo 1 e aparece como uma fila reta. O `healthcheck` combinado com `depends_on: service_healthy` existe porque, sem ele, o TaskManager sobe antes de o JobManager estar de pé, falha ao registrar e enche o log de erro antes de funcionar na segunda tentativa. E os valores de memória estão explícitos para que a conta seja visível. Os 1728m do TaskManager são o próprio padrão da imagem, e o JobManager foi reduzido para 1024m: com esses valores o cluster inteiro fica em torno de 4,5 GB e cabe em qualquer máquina.
 
 Antes de submeter qualquer coisa, a API REST diz se o cluster está inteiro de forma mais direta que a UI:
 
@@ -498,7 +502,7 @@ docker exec jobmanager ./bin/flink run -d \
   /opt/flink/examples/streaming/TopSpeedWindowing.jar
 ```
 
-Com ele rodando, `slots-available` cai para 3 e a UI finalmente tem o que mostrar.
+Com ele rodando, `slots-available` cai para 3, porque o exemplo sobe com o paralelismo padrão 1. Submetido com `-p 4`, ele ocuparia os quatro slots, e a UI mostraria cada operador dividido em quatro subtasks.
 
 A Web UI foi onde eu mais aprendi. Ela mostra o grafo do job, o paralelismo real de cada operador, o histórico de checkpoints (duração e tamanho) e, principalmente, o **backpressure**: quando um operador não consegue acompanhar o ritmo do anterior e a pressão se propaga para trás até a fonte. Ver isso acontecendo em tempo real ensina mais do que qualquer diagrama.
 
@@ -530,7 +534,7 @@ No Kubernetes existem três caminhos, e vale entender a diferença porque eles r
 
 O primeiro é **standalone no Kubernetes**: você escreve dois `Deployment`, um para o JobManager e outro para o TaskManager, um `Service` e um `ConfigMap` com o `config.yaml` (o antigo `flink-conf.yaml` deixou de ser suportado na 2.0). O Flink não sabe que está no Kubernetes, ele só vê processos que se registram. Funciona, e é transparente, mas a escala é sua: mudar paralelismo é mudar réplicas na mão, e fazer upgrade com savepoint é uma sequência de comandos que alguém precisa lembrar de executar na ordem certa.
 
-O segundo é o **native Kubernetes**, em que o próprio JobManager fala com a API do Kubernetes e cria os pods de TaskManager que faltam para atender o paralelismo pedido. Você submete com `flink run-application -t kubernetes-application` e não escreve manifesto de TaskManager nenhum. O cluster passa a se dimensionar de acordo com o job, e não o contrário.
+O segundo é o **native Kubernetes**, em que o próprio JobManager fala com a API do Kubernetes e cria os pods de TaskManager que faltam para atender o paralelismo pedido. Você submete com `flink run -t kubernetes-application` (o antigo `flink run-application` foi depreciado) e não escreve manifesto de TaskManager nenhum. O cluster passa a se dimensionar de acordo com o job, e não o contrário.
 
 O terceiro, e o que eu usaria, é o **Flink Kubernetes Operator**. Ele instala CRDs e transforma o job em um objeto declarativo do cluster:
 
@@ -551,6 +555,7 @@ spec:
     execution.checkpointing.interval: "60s"
     high-availability.type: kubernetes
     high-availability.storageDir: s3://flink-state/otlp-processor/ha
+    kubernetes.taskmanager.memory.limit-factor: "1.15"
   jobManager:
     resource:
       cpu: 1
@@ -568,7 +573,7 @@ spec:
 
 O que esse manifesto compra é operação. O `upgradeMode: savepoint` significa que, quando eu trocar a tag da imagem e aplicar de novo, o operator dispara um savepoint, para o job, sobe a versão nova e restaura o estado a partir dele, sem que ninguém precise executar `flink stop --savepointPath` manualmente às três da manhã. Ele também cuida de rollback quando o job novo não estabiliza, e traz um autoscaler que observa o backpressure real dos operadores e ajusta o paralelismo, que é bem diferente de um HPA olhando uso de CPU do pod.
 
-Dois detalhes que não são opcionais. O primeiro é a `serviceAccount`: o JobManager precisa de permissão de RBAC para criar pods e para ler e escrever ConfigMaps, porque é em ConfigMap que a alta disponibilidade nativa guarda quem é o líder e qual é o último checkpoint. O segundo é o `high-availability.storageDir`: o ConfigMap guarda só o ponteiro, os metadados de verdade vão para armazenamento durável. Sem esse diretório configurado, um JobManager que morre volta sem saber de onde retomar, e o estado inteiro se perde apesar dos checkpoints existirem.
+Dois detalhes que não são opcionais. O primeiro é a `serviceAccount`: o JobManager precisa de permissão de RBAC para criar pods e para ler e escrever ConfigMaps, porque é em ConfigMap que a alta disponibilidade nativa guarda quem é o líder e qual é o último checkpoint. O segundo é o `high-availability.storageDir`: o ConfigMap guarda só o ponteiro, os metadados de verdade vão para armazenamento durável. Sem esse diretório, a alta disponibilidade nem chega a subir: o Flink recusa a configuração na largada. É um erro barulhento, o que é bom, mas é melhor já escrever o manifesto com ele.
 
 ### Memória
 
@@ -581,7 +586,9 @@ Dentro dele, o Flink separa primeiro o que pertence à JVM e não ao Flink: o me
 - A memória de rede, que são os buffers de troca de dados entre tarefas.
 - Um pedaço reservado para o framework, que raramente se mexe.
 
-A regra que importa acima de todas: **o `process.size` tem que caber no limite de memória do container**. Se você der 8Gi de limite no pod e configurar `process.size: 8192m`, o pod vai ser morto por OOMKill, porque o cgroup conta também páginas de arquivo, alocações nativas do RocksDB fora do que o Flink contabiliza e o que o próprio kernel usa. Deixar uma folga de 10 a 15% resolve. Para 8Gi de limite, eu configuraria em torno de 7000m e dormiria melhor.
+A regra que importa acima de todas: **o `process.size` tem que caber no limite de memória do container**. Se você der 8Gi de limite no pod e configurar `process.size: 8192m`, o pod corre sério risco de ser morto por OOMKill, porque o cgroup conta também alocações nativas do RocksDB fora do que o Flink contabiliza e outras memórias que escapam da conta. Deixar uma folga de 10 a 15% resolve. Para 8Gi de limite, eu configuraria em torno de 7000m e dormiria melhor.
+
+No operator, isso tem uma pegadinha. O `taskManager.resource.memory: 8192m` do manifesto vira ao mesmo tempo o `process.size` e o limite do pod, que é exatamente o caso desaconselhado acima. Por isso o manifesto tem `kubernetes.taskmanager.memory.limit-factor: "1.15"`: ele mantém o `process.size` em 8192m e sobe o limite do pod para 15% acima, criando a folga do lado de fora. A outra saída é aumentar `taskmanager.memory.jvm-overhead.fraction`, que cria a folga do lado de dentro.
 
 A segunda decisão é como dividir. Se o estado é grande e o backend é RocksDB, a memória gerenciada é a que faz diferença, porque é ela que determina o tamanho do cache antes de o acesso virar leitura de disco. Uma divisão de partida razoável é 40% de memória gerenciada e o resto entre heap e rede. Se o estado é pequeno e cabe em heap, o caminho inverso: `taskmanager.memory.managed.fraction: 0.1` e todo o resto para o heap.
 
@@ -625,7 +632,7 @@ A razão de ser S3, e não um disco compartilhado, é que a durabilidade precisa
 
 A configuração tem uma pegadinha que custa tempo. O Flink traz duas implementações maduras de S3, e elas não são intercambiáveis. A `flink-s3-fs-presto` é a indicada para checkpoints, porque é rápida com arquivos pequenos e não depende de renomear objetos, operação que o S3 não tem de forma atômica e que emula com uma cópia seguida de uma remoção. A `flink-s3-fs-hadoop` é a que suporta escrita recuperável, que é o que o sink de arquivos precisa para fazer upload multipart e confirmar só no checkpoint. Muita gente instala as duas e usa `s3p://` para o estado e `s3a://` para os dados. As duas são plugins e precisam ir para `/opt/flink/plugins/`, cada uma em seu próprio diretório, e não para `lib/`. No `lib/` elas carregam no classloader principal e conflitam entre si. A 2.3 trouxe uma terceira, a `flink-s3-fs-native`, escrita sobre o AWS SDK v2 e sem dependência do Hadoop, mas ela ainda é experimental.
 
-O último ponto é sobre o intervalo de checkpoint, que parece uma configuração de latência e é também uma conta de custo. Cada checkpoint escreve pelo menos um arquivo por subtarefa com estado. Um job com paralelismo 200 e checkpoint a cada 10 segundos produz na ordem de setenta mil objetos por hora, e o S3 cobra por requisição além de limitar a taxa por prefixo. Isso aparece como latência de checkpoint subindo e, no limite, como checkpoint expirando por timeout. Duas defesas ajudam: subir o `execution.checkpointing.data-inline-threshold` para que estados pequenos viajem dentro do arquivo de metadados em vez de virarem objetos separados, e aceitar um intervalo maior. Um minuto entre checkpoints é um valor comum, e o que ele custa é apenas a quantidade de trabalho que precisa ser refeita depois de uma falha.
+O último ponto é sobre o intervalo de checkpoint, que parece uma configuração de latência e é também uma conta de custo. Cada checkpoint escreve pelo menos um arquivo por subtarefa com estado. Um job com paralelismo 200 e checkpoint a cada 10 segundos produz na ordem de setenta mil objetos por hora, e o S3 cobra por requisição além de limitar a taxa por prefixo. Isso aparece como latência de checkpoint subindo e, no limite, como checkpoint expirando por timeout. Duas defesas ajudam: subir o `execution.checkpointing.data-inline-threshold` para que estados pequenos viajem dentro do arquivo de metadados em vez de virarem objetos separados, e aceitar um intervalo maior. Um minuto entre checkpoints é um valor comum, e ele custa duas coisas: a quantidade de trabalho que precisa ser refeita depois de uma falha e, com sinks transacionais como Kafka exactly-once, FileSink ou Iceberg, o atraso até o resultado ficar visível para quem lê, porque a escrita só é confirmada quando o checkpoint fecha.
 
 ## O ecossistema em volta
 

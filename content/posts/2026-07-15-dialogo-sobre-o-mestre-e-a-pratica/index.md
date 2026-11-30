@@ -56,7 +56,7 @@ minute: 5
 
 **GLAUCO:** E como examino, Sócrates ? Se não pelas vitórias do mestre, pelo quê ?
 
-**SÓCRATES:** Pelos frutos que são propriamente seus. Os frutos do lutador são as quedas que provoca; os frutos do mestre são os lutadores que forma. Pergunta ao mestre não "o que venceste ?", mas "quem aprendeu contigo, e o que se tornou ?". E pergunta a ti mesmo, ao ouvi-lo: "compreendo mais agora do que antes ?". Se a resposta for sim, tens diante de ti um mestre, tenha ele cem coroas ou nenhuma.
+**SÓCRATES:** Pelos frutos que são propriamente seus. Os frutos do lutador são as quedas que provoca; os frutos do mestre são os lutadores que forma. Pergunta ao mestre não "o que venceste ?", mas "quem aprendeu contigo, e o que se tornou ?". E pergunta a ti mesmo, ao ouvi-lo: "compreendo mais agora do que antes ?". Se a resposta for sim, e os que ele formou confirmarem, é bom sinal de que tens diante de ti um mestre, tenha ele cem coroas ou nenhuma.
 
 **GLAUCO:** Ainda assim, algo em mim resiste. Quando o mestre também executa com excelência, não é ele melhor ?
 
@@ -64,7 +64,7 @@ minute: 5
 
 **GLAUCO:** Então, afinal, é certo ou errado cobrar de quem ensina a reputação de quem executa ?
 
-**SÓCRATES:** Essa balança, Glauco, não a carrego eu; carrega-a cada um que escolhe a quem confiar seu aprendizado. Eu apenas te mostro os pesos: de um lado, o indício honesto que a prática dá; do outro, a injustiça de medir uma arte com a régua de outra. **Pesa-os tu mesmo, a cada mestre que encontrares, e desconfia de quem te vender a resposta pronta, inclusive de mim, que nunca venci luta alguma e passo os dias ensinando na praça**.
+**SÓCRATES:** Essa balança, Glauco, não a carrego eu; carrega-a cada um que escolhe a quem confiar seu aprendizado. Eu apenas te mostro os pesos: de um lado, o indício honesto que a prática dá; do outro, a injustiça de medir uma arte com a régua de outra. **Pesa-os tu mesmo, a cada mestre que encontrares, e desconfia de quem te vender a resposta pronta, inclusive de mim, que nunca venci luta alguma e passo os dias conversando na praça**.
 
 ..então Glauco ficou em silêncio, Sócrates sorriu do próprio exemplo..
 
@@ -73,7 +73,7 @@ minute: 5
 - *palestra*: escola de luta e exercícios físicos na Grécia antiga
 - *auriga*: condutor de carros de corrida puxados por cavalos
 - *Olímpia*: santuário onde se realizavam os Jogos Olímpicos da antiguidade
-- *Íkos*: inspirado em Íkos de Tarento, atleta e depois célebre treinador grego
+- *Íkos*: inspirado em Íkos de Tarento, célebre treinador grego. A inversão é proposital: o Íkos histórico foi campeão olímpico de pentatlo antes de ensinar, e o do diálogo nunca venceu em Olímpia, justamente para testar se o mestre se mede pelas próprias coroas
 
 ## Nota
 

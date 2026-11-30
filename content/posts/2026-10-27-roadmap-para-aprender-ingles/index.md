@@ -59,11 +59,11 @@ O **Quadro Europeu Comum de Referência para Línguas** (QECR, ou CEFR em inglê
 
 A Cambridge estima as **horas guiadas de aprendizado** acumuladas para chegar a cada nível, contando aulas e estudo orientado (sem contar todo o contato com a língua fora disso): cerca de **180 a 200 horas para A2**, **350 a 400 para B1**, **500 a 600 para B2**, **700 a 800 para C1** e **1.000 a 1.200 para C2**. São médias; brasileiros têm uma vantagem real por causa do enorme vocabulário de origem latina compartilhado (*information*, *important*, *possible*, *necessary*), e uma desvantagem na pronúncia e na compreensão oral.
 
-Repare na curva: cada nível custa mais que o anterior. Sair do B1 para o B2 custa mais que sair do A1 para o A2, e chegar ao C1 custa mais ainda. É o motivo do famoso **platô intermediário**: o progresso continua acontecendo, mas fica menos visível.
+Repare na curva: o total de horas não para de crescer, e os níveis do topo custam bem mais que os da base. Sair do A1 para o A2 leva umas cem horas; do B2 para o C1, umas duzentas; do C1 para o C2, de trezentas a quatrocentas. E no meio do caminho cada hora passa a render menos progresso visível. É o motivo do famoso **platô intermediário**: o progresso continua acontecendo, mas fica menos visível.
 
 ### O retrato do Brasil
 
-No EF English Proficiency Index de 2025, o Brasil ficou em **75º lugar entre 123 países**, na faixa de proficiência baixa, e entre os últimos da América Latina. Os números por habilidade contam a história do perfil 2: leitura é a mais forte (516 pontos), seguida de compreensão oral (468), fala (464) e escrita (442). Lemos melhor do que entendemos e produzimos. É justamente onde o roteiro abaixo vai insistir.
+No EF English Proficiency Index de 2025, o Brasil ficou em **75º lugar entre 123 países**, na faixa de proficiência baixa, e entre os últimos da América Latina. Os números por habilidade mostram que reconhecemos mais do que produzimos: leitura é a mais forte (516 pontos), seguida de compreensão oral (468), fala (464) e escrita (442). Lemos melhor do que entendemos e produzimos. É justamente onde o roteiro abaixo vai insistir.
 
 ## O que a pesquisa mostra (e o que ela desmente)
 
@@ -148,7 +148,7 @@ O som mais comum do inglês é o **schwa**, a vogal neutra e relaxada que aparec
 #### Consoantes que dão trabalho a brasileiros
 
 1. **Os dois "th":** o surdo de *think* (pensar), *three* (três), *thanks* (obrigado), e o sonoro de *this* (isto), *the* (o, a), *mother* (mãe). Trocar por "t", "f", "d" ou "s" é comum e, em geral, compreensível pelo contexto, mas *think* e *sink* (afundar/pia), *three* e *tree* (árvore) podem confundir.
-2. **H e R:** em inglês, o H de *house* é um sopro, parecido com o R de "rato" no sotaque carioca, e o R é retroflexo, com a língua curvada sem tocar no céu da boca. O resultado da confusão: *hat* (chapéu) vira *rat* (rato), e *head* (cabeça) vira *red* (vermelho).
+2. **H e R:** em inglês, o H de *house* é um sopro, parecido com o R de "rato" no sotaque carioca, e o R é retroflexo, com a língua curvada sem tocar no céu da boca. O resultado da confusão: quem pronuncia o R inglês como o R carioca faz *rat* (rato) soar como *hat* (chapéu), e *red* (vermelho) soar como *head* (cabeça).
 3. **Consoante final:** o português quase não termina palavras em consoante, e o brasileiro acrescenta um "i" no fim: *Facebook* vira "feicibuqui", *dog* vira "dógui", *big* vira "bígui". Treinar terminar a palavra na consoante muda muito a inteligibilidade.
 4. **M e N no fim:** em *time* (tempo) e *him* (ele), os lábios se fecham no M; o brasileiro tende a nasalizar a vogal e não fechar, e *him* soa como "rim".
 5. **L no fim de sílaba:** em *people* (pessoas), *milk* (leite), *feel* (sentir), o L é pronunciado com a língua tocando atrás dos dentes, o chamado L escuro. O brasileiro tende a vocalizar como "u": *feel* vira "fiu".
@@ -284,7 +284,7 @@ O vocabulário latino compartilhado é uma vantagem enorme do brasileiro, mas te
 17. *legend* = lenda, ou a legenda de um mapa (legenda de filme é *subtitles*).
 18. *notice* = perceber, aviso (notícia é *news*).
 19. *appointment* = compromisso, consulta marcada (apontamento é *note*).
-20. *exit* = saída (sucesso é *success*).
+20. *exit* = saída (êxito é *success*).
 
 #### Registro: formal, neutro, informal
 
@@ -349,7 +349,7 @@ A variação contínua enfatiza a duração de uma atividade: *I've been waiting
 2. *since* = ponto de partida: *since Monday* (desde segunda).
 3. *ago* = quanto tempo atrás, com passado simples: *I arrived two hours ago.* (Cheguei há duas horas.)
 
-O "há" do português vira três coisas diferentes no inglês: *I've worked here for two years* (trabalho aqui há dois anos) e *I started two years ago* (comecei há dois anos).
+O "há" do português vira duas coisas diferentes no inglês: *I've worked here for two years* (trabalho aqui há dois anos) e *I started two years ago* (comecei há dois anos).
 
 #### Passado contínuo e past perfect (B1)
 
@@ -553,7 +553,7 @@ Use um aplicativo de repetição espaçada (Anki, com o algoritmo FSRS ativado) 
 
 ### 2. Leitura e escuta extensivas, no nível certo
 
-O volume de input compreensível é o maior preditor de progresso. A regra é: se você entende menos de 90% sem esforço, está difícil demais para ser extensivo. Escolha material **um pouco abaixo** do que você acha que aguenta, e em **grande quantidade**. Uma técnica eficiente é o **input estreito** (narrow listening e narrow reading): consumir muito material sobre o **mesmo assunto** ou do **mesmo autor**. O vocabulário se repete, a compreensão sobe rápido e as palavras se fixam pela repetição natural.
+O volume de input compreensível é o maior preditor de progresso. A regra é a mesma dos estudos de Nation citados no começo: se você entende menos de 95% a 98% sem esforço, está difícil demais para ser extensivo. Escolha material **um pouco abaixo** do que você acha que aguenta, e em **grande quantidade**. Uma técnica eficiente é o **input estreito** (narrow listening e narrow reading): consumir muito material sobre o **mesmo assunto** ou do **mesmo autor**. O vocabulário se repete, a compreensão sobe rápido e as palavras se fixam pela repetição natural.
 
 Sobre legendas: legenda em português ajuda pouco no inglês; legenda **em inglês** ajuda bastante no começo, porque liga o som à forma escrita; sem legenda é o objetivo final. Uma boa progressão é assistir a um episódio com legenda em inglês e depois ao mesmo episódio sem legenda.
 
@@ -623,7 +623,7 @@ Os cuidados: modelos às vezes erram, especialmente em nuances de pronúncia e r
 
 ## O roteiro, fase por fase
 
-Cada fase traz o objetivo, o que estudar, como praticar e como saber que acabou. As durações supõem algo entre uma e duas horas por dia, contando tudo (inclusive ouvir podcast no trânsito).
+Cada fase traz o objetivo, o que estudar, como praticar e como saber que acabou. As durações supõem algo entre uma e duas horas por dia, contando tudo (inclusive ouvir podcast no trânsito). Somadas, elas dão bem mais que as 700 a 800 horas guiadas que a Cambridge estima para o C1, e não é contradição: aqui entram também horas de input leve e de exposição passiva, que rendem menos por hora que aula e estudo orientado, e os prazos são conservadores de propósito. Quem estuda de forma mais focada costuma andar mais rápido.
 
 ### Fase 0: preparação (uma semana)
 

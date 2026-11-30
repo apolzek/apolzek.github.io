@@ -53,7 +53,7 @@ minute: 7
 
 **GLAUCO:** Rust.
 
-**SÓCRATES:** Então ela é compilada, e isso te dá coisas boas de graça. Vai chegar como um arquivo só, sem interpretador nem dependência solta pra você carregar junto, e sobe num piscar. Ferramenta interpretada te obriga a cuidar dela e do interpretador dela pelo resto da vida.
+**SÓCRATES:** Então ela é compilada, e isso te dá coisas boas de graça. Normalmente vai chegar como um arquivo só, sem interpretador pra você carregar junto, e sobe num piscar. Ferramenta interpretada te obriga a cuidar dela e da versão do interpretador dela, e mesmo dentro do contêiner alguém precisa manter essa imagem em dia.
 
 **GLAUCO:** Ótimo. Então é a escolha certa.
 
@@ -65,11 +65,11 @@ minute: 7
 
 **GLAUCO:** Isso é bom, não é ?
 
-**SÓCRATES:** É bom pra uma coisa específica. Linguagem com coletor tem um faxineiro que limpa a casa na hora que ele escolhe, não na hora que você pede, e isso aparece como uma lentidão que chega sem avisar e vai embora sozinha, justo quando o volume cresce. Sem coletor, o tempo de resposta é previsível, e previsível vale muito.
+**SÓCRATES:** É bom pra uma coisa específica. Linguagem com coletor tem um faxineiro que limpa a casa na hora que ele escolhe, não na hora que você pede, e isso aparece como uma lentidão que chega sem avisar e vai embora sozinha, justo quando o volume cresce. Sem coletor, o tempo de resposta fica bem mais previsível, e previsível vale muito.
 
 **GLAUCO:** Então não tenho com que me preocupar de memória.
 
-**SÓCRATES:** Tem, e de um tipo mais silencioso. Sem coletor nada é varrido por acaso: o que a ferramenta segurar, ela segura até o fim. Uma fila sem limite ou um cache que ninguém mandou parar não aparecem como pausa, aparecem como uma linha subindo devagar por uma semana até alguém ser acordado de madrugada. Coletor de lixo é barulhento e avisa. A falta dele é silenciosa.
+**SÓCRATES:** Tem, e com ou sem coletor. Coletor nenhum joga fora o que o programa ainda está segurando. Uma fila sem limite ou um cache que ninguém mandou parar crescem do mesmo jeito em qualquer linguagem, e não aparecem como pausa: aparecem como uma linha subindo devagar por uma semana até alguém ser acordado de madrugada. O Rust te livra de esquecer de liberar memória, mas não te livra de decidir quanto guardar. Esse limite é escolha de quem escreveu a ferramenta, e é isso que você precisa descobrir.
 
 **GLAUCO:** Dá pra saber isso antes ?
 
@@ -131,7 +131,7 @@ minute: 7
 
 **GLAUCO:** Falta muita pergunta ?
 
-**SÓCRATES:** Uma. Você disse que ela faz quase tudo que você precisa. E o quase ?
+**SÓCRATES:** Uma. Você disse que ela resolve tudo. Agora que olhamos de perto, você ainda diria tudo, ou quase tudo ? E o quase ?
 
 **GLAUCO:** O que faltar eu abro uma issue e peço.
 
@@ -161,7 +161,7 @@ minute: 7
 
 **SÓCRATES:** Hoje não. Guarda uma semana e abre de novo. Entusiasmo é bom combustível e péssimo motorista.
 
-..então Sócrates fechou o notebook, Glauco salvou o diagrama sem apagar nada, e os dois foram tomar uma cerveja.
+..então Glauco salvou o diagrama sem apagar nada, fechou o notebook, e os dois foram tomar uma cerveja.
 
 ## Nota
 
