@@ -99,8 +99,8 @@ body {
   font-size: 12px;
   line-height: 1.45;
 }
-/* céu estrelado (assets/js/starfield.js), atrás de tudo */
-.starfield {
+/* degradê de spray (assets/js/spray.js), atrás de tudo */
+.spray {
   position: fixed;
   inset: 0;
   z-index: -1;
@@ -108,7 +108,7 @@ body {
   height: 100%;
   pointer-events: none;
 }
-/* foguete em pixel art (assets/js/rocket.js), entre o céu e o conteúdo */
+/* foguete em pixel art (assets/js/rocket.js), entre o fundo e o conteúdo */
 .rocket {
   position: fixed;
   bottom: 0;
@@ -508,10 +508,14 @@ pre.mermaid { background: none; border: 0; text-align: center; font-family: var(
 .texto-1 {
   text-align: center;
   border-top: 1px solid var(--color-rule);
-  padding: 4px;
+  padding: 8px 4px;
   font-size: 10px;
   margin-top: 6px;
+  /* amarelo de aviso, fixo em todos os temas */
+  background: #ffe23d;
+  color: #000;
 }
+.texto-1 a:link, .texto-1 a:visited { color: #000; text-decoration: underline; }
 
 /* --- lightbox (gallery e imagem dos thoughts) ------------------------------ */
 .lightbox {

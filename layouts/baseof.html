@@ -2,7 +2,10 @@
 <html lang="{{ .Site.Language.Locale | default "pt-BR" }}">
   {{- partial "phrack/head.html" . -}}
   <body id="top"{{ if .IsHome }} data-home{{ end }}>
-    <canvas id="starfield" class="starfield" aria-hidden="true"></canvas>
+    <canvas id="spray" class="spray" aria-hidden="true"></canvas>
+    {{- /* Céu estrelado animado, desligado. Para voltar: troque o canvas acima por
+           <canvas id="starfield" class="spray" aria-hidden="true"></canvas>
+           e js/spray.js por js/starfield.js no slice do $js, no fim do arquivo. */ -}}
     {{- /* Foguete em pixel art, desligado. Para ligar: descomente o canvas abaixo e
            inclua (resources.Get "js/rocket.js") no slice do $js, no fim do arquivo.
     <canvas id="rocket" class="rocket" aria-hidden="true"></canvas>
@@ -29,7 +32,7 @@
       <div class="texto-1">&copy; Copyleft 2026, {{ .Site.Params.author.name }}. Made with Hugo.<br>
         This design is a copy of <a href="https://phrack.org/" target="_blank" rel="noopener">Phrack</a>, and all rights to it belong to them.</div>
     </footer>
-    {{- $js := slice (resources.Get "js/phrack.js") (resources.Get "js/starfield.js") | resources.Concat "js/site.js" -}}
+    {{- $js := slice (resources.Get "js/phrack.js") (resources.Get "js/spray.js") | resources.Concat "js/site.js" -}}
     {{- if hugo.IsProduction }}{{ $js = $js | minify | fingerprint }}{{ end }}
     <script src="{{ $js.RelPermalink }}" defer></script>
     {{- if .Store.Get "hasMermaid" }}

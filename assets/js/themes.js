@@ -3,12 +3,12 @@
 // de apps/portal/src/lib/omarchy-themes.js). A matemática de cor é a mesma de
 // apps/portal/src/lib/themes.js; aqui cada paleta vira as variáveis --color-*
 // do phrack.css. Escolha por [ Tema ], tecla t (shift+t volta) ou ?theme=id.
-// O padrão é o flexoki-light; o visual Phrack original continua na lista.
+// O padrão é o van-gogh; o visual Phrack original continua na lista.
 (function () {
   "use strict";
 
   var THEMES = window.OMARCHY_THEMES || [];
-  var DEFAULT = "flexoki-light";
+  var DEFAULT = "van-gogh";
   var PHRACK_ID = "phrack";
   // Só guarda o que a pessoa escolheu. A chave antiga ("apolzek-theme") também
   // gravava o padrão da época, retro-82, então esse valor não conta como escolha.
