@@ -3,14 +3,17 @@
 // de apps/portal/src/lib/omarchy-themes.js). A matemática de cor é a mesma de
 // apps/portal/src/lib/themes.js; aqui cada paleta vira as variáveis --color-*
 // do phrack.css. Escolha por [ Tema ], tecla t (shift+t volta) ou ?theme=id.
-// O padrão é o retro-82; o visual Phrack original continua na lista.
+// O padrão é o flexoki-light; o visual Phrack original continua na lista.
 (function () {
   "use strict";
 
   var THEMES = window.OMARCHY_THEMES || [];
-  var DEFAULT = "retro-82";
+  var DEFAULT = "flexoki-light";
   var PHRACK_ID = "phrack";
-  var STORAGE_KEY = "apolzek-theme";
+  // Só guarda o que a pessoa escolheu. A chave antiga ("apolzek-theme") também
+  // gravava o padrão da época, retro-82, então esse valor não conta como escolha.
+  var STORAGE_KEY = "apolzek-theme-choice";
+  var OLD_KEY = "apolzek-theme", OLD_DEFAULT = "retro-82";
   var VARS_KEY = "apolzek-theme-vars";
   var PHRACK = {
     id: PHRACK_ID, name: "Phrack", mode: "dark",
@@ -264,13 +267,17 @@
   function init() {
     var fromUrl = new URLSearchParams(location.search).get("theme");
     var saved = null;
-    try { saved = localStorage.getItem(STORAGE_KEY); } catch (e) {}
+    try {
+      saved = localStorage.getItem(STORAGE_KEY);
+      var old = localStorage.getItem(OLD_KEY);
+      if (!saved && old !== OLD_DEFAULT) saved = old;
+    } catch (e) {}
     var id = byId[fromUrl] ? fromUrl : (byId[saved] ? saved : DEFAULT);
     for (var i = 0; i < root.style.length; i++) {
       var k = root.style[i];
       if (k.indexOf("--") === 0) applied.push(k);
     }
-    apply(id);
+    apply(id, id === fromUrl);
   }
 
   // ------------------------------------------------------- menu de temas

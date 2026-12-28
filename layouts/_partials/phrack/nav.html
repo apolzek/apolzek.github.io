@@ -7,7 +7,7 @@
   {{- range $page.Site.Menus.main -}}
     {{- $type := .Params.type -}}
     {{- if eq $type "theme-toggle" -}}
-      <span>[ <a href="#" data-theme-open aria-haspopup="dialog" title="Tema (tecla t)">{{ .Name }}</a>: <span data-theme-name>retro-82</span> ]</span>
+      <span>[ <a href="#" data-theme-open aria-haspopup="dialog" title="Tema (tecla t)">{{ .Name }}</a>: <span data-theme-name>flexoki-light</span> ]</span>
     {{- else if eq $type "search" -}}
       <span>[ <a href="#" class="nav-search" data-search-open aria-haspopup="dialog">{{ .Name }}</a> ]</span>
     {{- else -}}

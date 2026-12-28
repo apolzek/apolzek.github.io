@@ -14,6 +14,7 @@
   var KINDS = { post: "post", thought: "thought", gallery: "gallery", cheatsheet: "cheatsheet" };
   var data = null;
   var loading = false;
+  var tagList = []; // [{ name, norm, count }], da mais usada para a menos
   var active = 0;
   var lastFocus = null;
 
@@ -73,11 +74,13 @@
           it.c = it.c || "";
           it.s = it.s || "";
           it.nt = normalize(it.t);
-          it.ng = normalize(it.g.join(" "));
+          it.gs = it.g.map(normalize);
+          it.ng = it.gs.join(" ");
           it.ns = normalize(it.s);
           it.nc = normalize(it.c);
           return it;
         });
+        countTags();
         data.sort(function (a, b) { return (a.d || "") < (b.d || "") ? 1 : -1; });
         loading = false;
         status.textContent = data.length + " itens no índice";
@@ -87,6 +90,39 @@
         loading = false;
         status.textContent = "não foi possível carregar o índice";
       });
+  }
+
+  function countTags() {
+    var seen = {};
+    data.forEach(function (it) {
+      it.g.forEach(function (name, i) {
+        var norm = it.gs[i];
+        if (!seen[norm]) tagList.push(seen[norm] = { name: name, norm: norm, count: 0 });
+        seen[norm].count++;
+      });
+    });
+    tagList.sort(function (a, b) { return b.count - a.count || (a.norm < b.norm ? -1 : 1); });
+  }
+
+  function isTag(norm) {
+    return tagList.some(function (t) { return t.norm === norm; });
+  }
+
+  // "#linux" casa com a tag inteira; enquanto ela não existe ("#lin"), vale
+  // o começo do nome. Com mais de uma tag, o item precisa ter todas.
+  function hasTags(it, tags) {
+    return tags.every(function (tag) {
+      var exact = isTag(tag);
+      return it.gs.some(function (g) { return exact ? g === tag : g.indexOf(tag) === 0; });
+    });
+  }
+
+  // Sugestões para a tag que está sendo digitada no fim da busca.
+  function suggestTags(raw) {
+    var m = /(?:^|\s)#(\S*)$/.exec(raw);
+    if (!m) return [];
+    var part = normalize(m[1]);
+    return tagList.filter(function (t) { return t.norm !== part && t.norm.indexOf(part) === 0; });
   }
 
   function score(it, tokens) {
@@ -106,33 +142,42 @@
 
   function run() {
     var raw = input.value.trim();
-    var tokens = normalize(raw).split(/\s+/).filter(Boolean);
-    if (!tokens.length) {
+    var words = normalize(raw).split(/\s+/).filter(Boolean);
+    var tokens = words.filter(function (w) { return w[0] !== "#"; });
+    var tags = words.filter(function (w) { return w[0] === "#" && w.length > 1; })
+      .map(function (w) { return w.slice(1); });
+    if (!words.length) {
       box.innerHTML = '<div class="search-message"><span>Digite algo para ver os resultados</span></div>';
       if (data) status.textContent = data.length + " itens no índice";
       return;
     }
     if (!data) return;
+    var suggestions = suggestTags(input.value);
     var hits = [];
-    data.forEach(function (it, i) {
+    if (tokens.length || tags.length) data.forEach(function (it, i) {
+      if (!hasTags(it, tags)) return;
       var s = score(it, tokens);
       if (s >= 0) hits.push({ it: it, s: s - i * 0.001 });
     });
     hits.sort(function (a, b) { return b.s - a.s; });
-    status.textContent = hits.length + (hits.length === 1 ? " resultado" : " resultados");
-    if (!hits.length) {
+    status.textContent = !tokens.length && !tags.length ? suggestions.length + " tags" : hits.length + (hits.length === 1 ? " resultado" : " resultados");
+    if (!hits.length && !suggestions.length) {
       box.innerHTML = '<div class="search-message"><span>Nenhum resultado para "' + escapeHtml(raw) + '"</span></div>';
       return;
     }
-    box.innerHTML = hits.slice(0, 30).map(function (h, i) {
+    box.innerHTML = suggestions.map(function (t) {
+      return '<a class="search-result-item search-tag-item" href="/tags/" data-search-tag="' + escapeHtml(t.name) + '">#' +
+        escapeHtml(t.name) + "<span>" + t.count + "</span></a>";
+    }).join("") + hits.slice(0, 30).map(function (h) {
       var it = h.it;
       var tags = it.g.length ? " · " + it.g.map(function (t) { return "#" + escapeHtml(t); }).join(" ") : "";
-      return '<a class="search-result-item' + (i === 0 ? " is-active" : "") + '" href="' + escapeHtml(it.u) + '">' +
+      return '<a class="search-result-item" href="' + escapeHtml(it.u) + '">' +
         '<div class="search-result-article-title">' + highlight(it.t, tokens) + "</div>" +
         '<div class="search-result-meta">' + (KINDS[it.k] ? "[" + KINDS[it.k] + "] " : "") + (it.d || "") + tags + "</div>" +
         '<div class="search-result-matching-content">' + snippet(it, tokens) + "</div></a>";
     }).join("");
-    active = 0;
+    box.scrollTop = 0;
+    setActive(0);
   }
 
   function setActive(i) {
@@ -141,6 +186,13 @@
     active = (i + rows.length) % rows.length;
     for (var j = 0; j < rows.length; j++) rows[j].classList.toggle("is-active", j === active);
     rows[active].scrollIntoView({ block: "nearest" });
+  }
+
+  // Troca a tag incompleta do fim da busca pela sugestão escolhida.
+  function pickTag(name) {
+    input.value = input.value.replace(/#\S*$/, "#" + name + " ");
+    input.focus();
+    run();
   }
 
   function open(seed) {
@@ -167,6 +219,8 @@
   }
 
   document.addEventListener("click", function (e) {
+    var tag = e.target.closest("[data-search-tag]");
+    if (tag) { e.preventDefault(); pickTag(tag.getAttribute("data-search-tag")); return; }
     if (e.target.closest("[data-search-open]")) { e.preventDefault(); open(); return; }
     if (e.target.closest("[data-search-close]") || e.target === overlay) { close(); }
   });
@@ -178,7 +232,7 @@
     else if (e.key === "ArrowUp") { e.preventDefault(); setActive(active - 1); }
     else if (e.key === "Enter") {
       var row = box.querySelectorAll(".search-result-item")[active];
-      if (row) { e.preventDefault(); window.location.href = row.href; }
+      if (row) { e.preventDefault(); row.click(); }
     }
   });
 

@@ -14,7 +14,7 @@
   <link rel="alternate" type="application/rss+xml" title="{{ .Site.Title }} RSS" href="{{ "index.xml" | absURL }}" />
   <meta name="theme-color" content="#000000" />
   {{- /* Temas: roda bloqueando, de propósito, para pintar o tema (padrão
-         retro-82, ou o salvo) antes do primeiro frame. */ -}}
+         flexoki-light, ou o salvo) antes do primeiro frame. */ -}}
   {{- $themeData := resources.FromString "js/omarchy-themes.js" (printf "window.OMARCHY_THEMES = %s;\n" (hugo.Data.omarchy_themes | jsonify)) -}}
   {{- $themes := slice $themeData (resources.Get "js/themes.js") | resources.Concat "js/themes.bundle.js" -}}
   {{- if hugo.IsProduction }}{{ $themes = $themes | minify | fingerprint }}{{ end }}
